@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
+import uuid
 from typing import Any, ClassVar
 
 from hotglue_singer_sdk.target_sdk.client import HotglueBaseSink, HotglueBatchSink, HotglueSink
-from hotglue_singer_sdk.target_sdk.common import HGJSONEncoder
 
 
 class OttimateSink(HotglueBaseSink):
@@ -57,12 +55,13 @@ class OttimateSink(HotglueBaseSink):
         return target._ottimate_default_company_id
 
     def post_json(self, endpoint: str, body: dict) -> Any:
-        """POST with an Idempotency-Key derived from the body, so retries never write twice."""
-        key = hashlib.sha256(
-            json.dumps(body, cls=HGJSONEncoder, sort_keys=True).encode()
-        ).hexdigest()
+        """POST with a new Idempotency-Key per write.
+
+        The SDK's backoff retries reuse the key, so a retry never writes twice, while a
+        later write with the same body still gets processed instead of replayed.
+        """
         return self.request_api(
-            "POST", endpoint, request_data=body, headers={"Idempotency-Key": key}
+            "POST", endpoint, request_data=body, headers={"Idempotency-Key": str(uuid.uuid4())}
         )
 
 
