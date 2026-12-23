@@ -68,6 +68,9 @@ class InvoiceExportsSink(OttimateRecordSink):
         result = self.post_json(self.endpoint, {"invoices": [item]}).json()
         for failure in result.get("failed") or []:
             if int(failure["id"]) == invoice_id:
+                # A rerun marks the same invoice again; Ottimate refuses, but it is done.
+                if "already exported" in str(failure["error"]).lower():
+                    return str(invoice_id), True, {"existing": True}
                 raise Exception(failure["error"])
         if invoice_id not in [int(i) for i in result.get("updated") or []]:
             raise Exception(f"Ottimate did not confirm invoice {invoice_id}: {result}")
